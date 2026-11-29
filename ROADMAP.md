@@ -86,6 +86,9 @@ goal: 让一个陌生人在 90 秒内看懂「这东西替我挡了什么」。
 - 验收: 90 秒无声录屏（选目录 → 建任务 → 看它跑 → 裁决 → 合并），1080p，< 15 MB
 - 验收: 一页落地页（GitHub Pages），CTA 是一行命令，移动端可读
 - 验收: 3 条钩子文案各配一张真实截图（省时间 / 信得过 / 花得起）
+- 进度: 落地页已上线 https://noone-oliver.github.io/workbenchweb/（GitHub Pages，main 根目录），
+  三条钩子各配 `docs/inbox.png` / `docs/review-diff.png` / `docs/executor-live.png`
+- 未完成: 90 秒无声录屏（需要真实浏览器录制会话，云主机上做不了）
 
 ---
 
