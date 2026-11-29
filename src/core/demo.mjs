@@ -74,7 +74,6 @@ export function ensureDemoRepo(root = ROOT) {
   mkdirSync(resolve(dir, "src"), { recursive: true });
   mkdirSync(resolve(dir, "test"), { recursive: true });
   writeFileSync(resolve(dir, "package.json"), JSON.stringify(PKG, null, 2) + "\n");
-  writeFileSync(resolve(dir, "src/calc.mjs"), CALC);
   writeFileSync(resolve(dir, "test/calc.test.mjs"), TEST);
   writeFileSync(resolve(dir, "README.md"), README);
 
