@@ -11,9 +11,13 @@
 
 [![CI](https://github.com/noOne-Oliver/workbenchweb/actions/workflows/ci.yml/badge.svg)](https://github.com/noOne-Oliver/workbenchweb/actions/workflows/ci.yml)
 
-`Node.js ≥ 22.5` · `MIT` · `npm test` 124 项全过 · 默认 `mock` 引擎零成本 · 一台机器当 runner，其他人用浏览器 · 可打成离线单包（自带 node + 引擎）
+`Node.js ≥ 22.5` · `MIT` · 测试全绿（[CI 徽章](https://github.com/noOne-Oliver/workbenchweb/actions/workflows/ci.yml)是实时结果，不写死数字）· 默认 `mock` 引擎零成本 · 一台机器当 runner，其他人用浏览器 · 可打成离线单包（自带 node + 引擎）
 
 > 仓库分工：这里只有 **Web 版**（内核 + 服务端 + 浏览器界面）。macOS 桌面版（把同一套内核打包成 `.app`）在 [noOne-Oliver/workbench](https://github.com/noOne-Oliver/workbench)，两边**不共享任何文件**。
+
+**目标与路线**：[ROADMAP.md](ROADMAP.md) 是唯一目标源（当前阶段、每条工作的验收标准）；[AGENTS.md](AGENTS.md) 是任何 agent 进这个仓库干活的规矩。`npm run roadmap` 看当前阶段，`npm run roadmap:check` 在 CI 里校验它没写坏。
+
+**当前状态（不粉饰）**：外部用户 0 · 无沙箱（agent 以当前用户权限跑）· 无 GitHub/GitLab PR 出口 · 无 Windows 支持 · 单 runner · 护栏只在自建的小任务上验证过，还没有公开基准。这些都在路线图的 P0–P3 里，按顺序修。
 
 ---
 
@@ -316,7 +320,7 @@ AI 写代码的工具已经很多了，**能无人值守跑一天的很少**。�
 
 ```bash
 git clone https://github.com/noOne-Oliver/workbenchweb.git && cd workbenchweb
-npm run init                 # 建账本 + 初始化 demo 仓库
+npm run init                 # 建账本 + 自动生成 sandbox/demo（含真测试与 seed 标签）
 npm run enqueue -- --title "实现 calc 四则运算" --repo ./sandbox/demo
 npm run worker               # 终端 2：后台一直跑（也可 --once 跑一轮）
 npm run serve                # 打开 http://127.0.0.1:7317
@@ -457,7 +461,7 @@ node scripts/verify-bundle.mjs --target darwin-arm64   # 本机实测全绿：96
 
 > 已知限制：Linux 包要求 glibc（内嵌引擎是 Bun 单文件，依赖 NSS/DNS 符号），musl/Alpine 不支持；`data/` 与业务仓库在运行时才建；模型端点必须可达。详见包内 `README-OFFLINE.md`。
 
-**持续集成（`.github/workflows/ci.yml`）每次 push 都跑三件事**：ubuntu-22.04 上 `npm test` 124 项 + 三个确定性演示（阶段链 / 两段评审 / 护栏重试）；组装并验收 linux-x64 包；在 macos-15 上组装并验收 darwin-arm64 包。两个包都作为 artifact 保留 7 天。页首的 CI 徽章就是这条流水线的真实状态。
+**持续集成（`.github/workflows/ci.yml`）每次 push 都跑四件事**：ubuntu-22.04 上 `npm test` + 路线图结构校验 + README 路径 A 的快速开始验收（真建仓库、真跑任务、真到人闸门）+ 三个确定性演示（阶段链 / 两段评审 / 护栏重试）；组装并验收 linux-x64 包；在 macos-15 上组装并验收 darwin-arm64 包。两个包都作为 artifact 保留 7 天。页首的 CI 徽章就是这条流水线的真实状态。
 
 ### 接真引擎（可选，会花 token）
 
@@ -636,7 +640,7 @@ npm run bundle:linux                             # 打私有云离线包 → dis
 npm run bundle:darwin                            # 打 macOS 开发包（本机验收用）
 npm run verify:bundle                            # 把包解到临时前缀，真起服务、真跑任务、真收工
 npm run demo:retry                               # 护栏打回 → 重做 → 通过的端到端演示（mock，3 秒）
-npm test                                         # 内核测试（124 项）
+npm test                                         # 内核测试（全绿为准，数字看 CI）
 ```
 
 ### 环境变量
@@ -770,7 +774,7 @@ web/          审阅收件箱（三栏 / 新建任务 / 按文件分组 diff / �
 bin/wb        离线包运维台（doctor/up/down/status/logs/workspace），POSIX sh，无依赖
 packaging/    离线包安装脚本、卸载脚本、配置样例、包内 README、许可证
 sandbox/demo/ 演示用目标仓库（有真测试，能真跑）
-tests/        内核测试（124 项）
+tests/        内核测试（含路线图解析与 roadmap_alignment 闸门）
 scripts/      启动器、demo 重置 / 重试 / 阶段链演示、引擎体检、真引擎/ builtin 基准、
               离线包组装（bundle.mjs）与验收（verify-bundle.mjs）、截图与配图
 ```

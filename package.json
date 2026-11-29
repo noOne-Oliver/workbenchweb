@@ -31,6 +31,10 @@
     "docs:diagrams": "node scripts/make-diagrams.mjs",
     "bundle:linux": "node scripts/bundle.mjs --target linux-x64",
     "bundle:darwin": "node scripts/bundle.mjs --target darwin-arm64",
-    "verify:bundle": "node scripts/verify-bundle.mjs"
+    "verify:bundle": "node scripts/verify-bundle.mjs",
+    "roadmap": "node src/cli.mjs roadmap",
+    "roadmap:check": "node src/cli.mjs roadmap --check",
+    "verify:quickstart": "node scripts/verify-quickstart.mjs",
+    "seed:demo": "node -e \"import('./src/core/demo.mjs').then(m=>console.log(m.ensureDemoRepo()))\""
   }
 }

@@ -5,19 +5,43 @@
  * 3. 人只回答"要不要合"。
  */
 
-const RULES = [
-  "你在一个自动化的团队编程工作台里工作，人是最终 reviewer。",
-  "禁止修改或删除已存在的测试文件来让测试通过；那会被判定为 test_weakened 并退回。",
-  "禁止用 assert(true) / 空断言 / 被跳过的测试制造伪绿。",
-  "只做被分配给你的那一个切片，不要越界重构。",
-  "结束时必须输出一个 JSON 代码块，用三个波浪线包围，语言标 json，格式：",
-  "~~~json",
-  '{"verdict":"pass|fail","summary":"一句话","raised":["需要人裁决的点"]}',
-  "~~~",
-].join("\n");
+import { roadmapBrief, loadRoadmapCached } from "../core/roadmap.mjs";
+
+/**
+ * 路线图摘要跟着每次调用走：目标写在 ROADMAP.md（数据），不写在提示词里。
+ * 预算 1600 字符：够让角色知道「做什么算完」，不至于把上下文拖翻倍。
+ */
+function roadmapRules() {
+  try {
+    const rm = loadRoadmapCached();
+    const brief = roadmapBrief(rm);
+    return brief ? ["## 当前路线图（只做这个阶段）", brief].join("\n") : "";
+  } catch {
+    return ""; // 路线图坏了不该让 agent 跑不了；结构错误由 npm run roadmap:check 拦
+  }
+}
+
+function RULES() {
+  return [
+    "你在一个自动化的团队编程工作台里工作，人是最终 reviewer。",
+    "禁止修改或删除已存在的测试文件来让测试通过；那会被判定为 test_weakened 并退回。",
+    "禁止用 assert(true) / 空断言 / 被跳过的测试制造伪绿。",
+    "只做被分配给你的那一个切片，不要越界重构。",
+    "结束时必须输出一个 JSON 代码块，用三个波浪线包围，语言标 json，格式：",
+    "~~~json",
+    '{"verdict":"pass|fail","summary":"一句话","raised":["需要人裁决的点"]}',
+    "~~~",
+  ].join("\n");
+}
+
+/** 每个角色的提示词开头：先给路线图（做什么算完），再给铁律。 */
+function header() {
+  const r = roadmapRules();
+  return r ? r + "\n\n" + RULES() : RULES();
+}
 
 export function leadPrompt(task, repoPath) {
-  return [RULES, "",
+  return [header(), "",
     "## 角色：Lead（拆解者，不写码）",
     "任务标题：" + task.title,
     "目标仓库：" + task.repo + (repoPath ? "（绝对路径 " + repoPath + "，只读参考）" : ""),
@@ -30,7 +54,7 @@ export function leadPrompt(task, repoPath) {
 }
 
 export function architectPrompt(task, slices, repoPath) {
-  return [RULES, "",
+  return [header(), "",
     "## 角色：Architect（定边界，不写码）",
     "任务：" + task.title,
     (repoPath ? "目标仓库（只读参考）：" + repoPath : ""),
@@ -42,7 +66,7 @@ export function architectPrompt(task, slices, repoPath) {
 }
 
 export function coderPrompt(task, plan, attempt, feedback, memory = "") {
-  const lines = [RULES, "",
+  const lines = [header(), "",
     "## 角色：Coder（只实现，不自评）",
     "任务：" + task.title,
     "第 " + (attempt + 1) + " 次尝试。"];
@@ -79,7 +103,7 @@ export function coderPrompt(task, plan, attempt, feedback, memory = "") {
 /** 刻意不传 plan 里的 Coder 过程，只给 diff 与真实命令输出。 */
 export function verifierPrompt({ task, diff, testOutput, guards, memory = "" }) {
   const mem = memory && String(memory).trim() ? ["", String(memory).trim()] : [];
-  return [RULES, "",
+  return [header(), "",
     "## 角色：Verifier（独立判卷，与 Coder 不同实例）",
     "任务：" + task.title,
     ...mem,
@@ -99,7 +123,7 @@ export function verifierPrompt({ task, diff, testOutput, guards, memory = "" }) 
  */
 export function reviewerPrompt({ task, plan, diff, guards, verifier, memory = "" }) {
   const v = verifier || {};
-  const lines = [RULES, "",
+  const lines = [header(), "",
     "## 角色：Agent Reviewer（只上抛，不做最终决定）",
     "任务：" + task.title,
     ...(memory && String(memory).trim() ? ["", String(memory).trim()] : []),

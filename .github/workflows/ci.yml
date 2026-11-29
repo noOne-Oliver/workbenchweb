@@ -22,6 +22,10 @@ jobs:
           node-version: '22'
       - name: 单元测试
         run: npm test
+      - name: 路线图结构校验（目标不许写成无法判定的散文）
+        run: npm run roadmap:check
+      - name: 快速开始验收（README 路径 A：真建仓库、真跑任务、真到人闸门）
+        run: npm run verify:quickstart
       - name: 阶段链演示（41 项断言）
         run: npm run demo:stage
       - name: 两段评审演示

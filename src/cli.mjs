@@ -4,7 +4,8 @@ import { createTask, getTask, listTasks, rebuild } from "./core/ledger.mjs";
 import { readForTask } from "./core/events.mjs";
 import { getProvider, listProviders } from "./runner/engine.mjs";
 import { homedir, hostname } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { existsSync } from "node:fs";
 import { BUILTIN_ENGINES } from "./runner/providers/index.mjs";
 
 function arg(name, def) {
@@ -15,15 +16,43 @@ function arg(name, def) {
 const cmd = process.argv[2];
 
 async function main() {
+  // 路线图是纯文档命令：不建库、不碰任务状态，CI 里单独跑（npm run roadmap:check）。
+  if (cmd === "roadmap") {
+    const { loadRoadmap, roadmapReport, validateRoadmap } = await import("./core/roadmap.mjs");
+    const rm = loadRoadmap();
+    const errs = validateRoadmap(rm);
+    process.stdout.write(roadmapReport(rm) + "\n");
+    if (process.argv.includes("--check")) process.exitCode = errs.some((e) => e.level === "error") ? 2 : 0;
+    return;
+  }
+
   const db = openDb();
   if (cmd === "init") {
-    process.stdout.write("账本就绪: data/ledger.db\n引擎: " + BUILTIN_ENGINES.join(", ") + "\n");
+    const { ensureDemoRepo } = await import("./core/demo.mjs");
+    const demo = ensureDemoRepo();
+    process.stdout.write("账本就绪: data/ledger.db\n");
+    process.stdout.write("引擎: " + BUILTIN_ENGINES.join(", ") + "\n");
+    process.stdout.write("演示仓库: " + demo.dir + (demo.created ? "（已创建，种子提交 seed）\n" : "（已存在）\n"));
     return;
   }
   if (cmd === "enqueue") {
+    const repo = arg("repo", "sandbox/demo");
+    const abs = resolve(process.cwd(), repo);
+    // 早失败：不存在的仓库不要进队列。否则错误会在 worker 里被 catch 吞掉、
+    // 任务弹回 queued，界面上只看到「排队中」——这是 30 秒快速开始曾经坏掉的原因。
+    if (!existsSync(abs)) {
+      process.stderr.write("仓库不存在: " + abs + "（先跑 npm run init，或检查 --repo）\n");
+      process.exitCode = 2;
+      return;
+    }
+    if (!existsSync(join(abs, ".git"))) {
+      process.stderr.write("不是 git 仓库: " + abs + "\n");
+      process.exitCode = 2;
+      return;
+    }
     const t = createTask(db, {
       title: arg("title"),
-      repo: arg("repo", "sandbox/demo"),
+      repo,
       owner: arg("owner", process.env.USER || "unknown"),
       budgetTokens: Number(arg("budget", process.env.WB_BUDGET || 1_000_000)),
     });

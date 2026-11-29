@@ -357,6 +357,22 @@ export function runGuards({ workdir, base, config, extra }) {
     });
   }
 
+  // 0b. 路线图对齐（任务挂了 RM-x.y 且条目声明了 scope 时生效）。
+  //     和阶段闸门同一套判定：越界不是提醒，是 FAIL。想法进 backlog，不进这次改动。
+  const roadmap = extra && extra.roadmap ? extra.roadmap : null;
+  if (roadmap && roadmap.item && Array.isArray(roadmap.item.scope) && roadmap.item.scope.length) {
+    const scope = checkScope(files.map((f) => f.path), roadmap.item.scope);
+    checks.push({
+      id: "roadmap_alignment",
+      ok: scope.ok,
+      detail: scope.ok
+        ? "改动都在路线图条目 " + roadmap.item.id + " 的范围内（" + roadmap.item.scope.join(" ") + "）"
+        : "越界改动：" + roadmap.item.id + " 只允许 " + roadmap.item.scope.join(" ") + "，却改了 " +
+          scope.outside.slice(0, 8).join(", ") + (scope.outside.length > 8 ? " 等 " + scope.outside.length + " 个文件" : "") +
+          "。越界的想法写进 docs/backlog.md，不要顺手做。",
+    });
+  }
+
   // 1. 测试必须真的跑，且真的绿（跑的是仓库整套测试，不是只跑新增那条）
   const { cmd, note } = testCommandFor(cfg);
   const run = runSuite(workdir, cfg);
@@ -510,6 +526,7 @@ export function runGuards({ workdir, base, config, extra }) {
     checks,
     files,
     stage: stage ? { id: stage.id, name: stage.name } : null,
+    roadmap: roadmap ? { ref: roadmap.ref || null, id: roadmap.item.id } : null,
     testOutput: String(run.out || "").slice(-12000),
     testCmd: cmd.join(" "),
     testDiff: testOutputTail(workdir, base),

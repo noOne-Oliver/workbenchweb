@@ -15,6 +15,7 @@ import * as sop from "./sop.mjs";
 import { resolve, join } from "node:path";
 import { mkdirSync, readFileSync } from "node:fs";
 import { startHeartbeat } from "../core/liveness.mjs";
+import { refFromTitle, findItem, loadRoadmapCached } from "../core/roadmap.mjs";
 
 import { BUILTIN_ENGINES } from "./providers/index.mjs";
 export { BUILTIN_ENGINES };
@@ -71,6 +72,9 @@ export async function runTask(db, id, ctx) {
     } catch (e) {
       const cur = getTask(db, id);
       const msg = String(e && e.message || e);
+      // 失败必须可见：run --once / npm run worker 时，否则任务只会无声弹回 queued，
+      // 界面上看到的是「排队中」，人以为它还在跑（30 秒快速开始曾经就这么坏着）。
+      process.stderr.write("[worker] " + id + " 出错（状态 " + (cur && cur.state) + "）：" + msg.slice(0, 200) + "\n");
       addEvidence(db, id, { last_error: msg, at: new Date().toISOString() }, "evidence.patch");
       record(db, { taskId: id, type: "run.error", actor: workerId, payload: { state: cur && cur.state, error: msg.slice(0, 400) } }, false);
       if (cur && cur.state === "blocked") return cur; // 熔断后的状态不许被 catch 重新拉回队列
@@ -386,7 +390,13 @@ async function doVerify(db, id, ctx) {
   const cfg = loadRepoConfig(dir);
   const stage = stageForTask(db, t);
   // 阶段闸门交给确定性护栏判：越界改动 / 产出物缺失都算 FAIL，不靠 Verifier 自觉。
-  const guards = runGuards({ workdir: dir, base, config: cfg, extra: stage ? { stage: stageGateFor(stage) } : {} });
+  // 路线图对齐：任务标题里带 RM-x.y 且条目声明了 scope，就把范围交给护栏机械判。
+  const rmRef = refFromTitle(t.title);
+  const rmItem = rmRef ? findItem(loadRoadmapCached(), rmRef) : null;
+  const extra = {};
+  if (stage) extra.stage = stageGateFor(stage);
+  if (rmItem) extra.roadmap = { ref: rmRef, item: { id: rmItem.id, title: rmItem.title, scope: rmItem.scope } };
+  const guards = runGuards({ workdir: dir, base, config: cfg, extra });
   const diff = diffPatch(dir, base, 20000);
 
   // 越界的想法不丢：落进 backlog，等这一阶段签字时由人分流。
