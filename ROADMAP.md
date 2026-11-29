@@ -36,21 +36,26 @@ exit: 干净 clone → 第一个 done < 10 分钟；`npm test` 连续 10 次全�
 
 ### RM-0.1 修复 30 秒快速开始
 
-status: active
+status: done
+done_at: 2026-11-29（`git log -1 8944e64`）
 goal: `npm run init` 真的建出可跑的 demo 仓库，失败必须可见。
 - 验收: `rm -rf sandbox data && npm run init && npm run enqueue -- --title "实现 calc 四则运算" --repo ./sandbox/demo && npm run worker` 在 90 秒内出现 `awaiting_review`
 - 验收: `npm run verify:quickstart` 退出 0（在干净临时目录里真跑一遍）
 - 验收: `enqueue` 对不存在的 `--repo` 立刻非 0 退出并指出路径，不再静默入队
 - 验收: worker 的 `run.error` 在 CLI 与界面都可见，任务不会无声弹回 `queued`
-- 交付物: `scripts/seed-demo.mjs`、`scripts/verify-quickstart.mjs`、`src/cli.mjs init` 改造
+- 交付物: `src/core/demo.mjs`、`scripts/verify-quickstart.mjs`、`src/cli.mjs init` 改造
+- 证据: `npm run verify:quickstart` → `VERIFY OK`（12 项断言全 ✓）
 
 ### RM-0.2 测试并行稳定
 
-status: active
+status: done
+done_at: 2026-11-29
 goal: `npm test` 的结果与机器负载无关。
 - 验收: `for i in $(seq 10); do npm test || exit 1; done` 全绿
 - 验收: 每个测试文件使用独立临时目录与随机端口，不共享 `data/`
 - 验收: 单文件跑与全量跑结论一致（`node --test tests/server-auth.test.mjs` 与全量同结果）
+- 证据: 2026-11-29 `npm test` 连跑 10 次 → 140/140 全绿（248 秒）；`tests/builtin.test.mjs` 单跑 20 次 0 失败
+- 根因: `arm()` 的 setTimeout 延迟是小数，被截断成 0 立即触发，而 `checkDeadline()` 此时还差几十微秒没到点 → 回落成"整轮超时"，把 idle 超时冤枉成 wall 超时
 
 ### RM-0.3 CI 覆盖真实路径
 
@@ -272,3 +277,4 @@ goal: 免费负责传播，付费负责活下去。
 | 日期 | 改了什么 | 为什么 |
 |---|---|---|
 | 2026-11-29 | 初版：P0–P4、北极星、不做清单、待决问题 | 基于 2026-11 产品调研（见 `docs/product-research-2026-11.md`）：编排层已免费且两家公司退出，验证层是唯一在收钱的一层 |
+| 2026-11-29 | RM-0.1 完成（quickstart 进 CI 可复现）；RM-0.2 完成（10 连跑全绿），根因是超时定时器小数截断 | 首次推送后 GitHub Actions 立刻红在 `idle timeout` 那条，说明 P0 验收标准写得对——它真能抓到问题 |

@@ -186,7 +186,8 @@ test("roadmap_alignment：条目没声明 scope 时不产生这条检查（不�
 test("提示词注入：每次 agent 调用都能看到当前阶段和验收标准", () => {
   const p = coderPrompt({ title: "实现某个小改动" }, "", 0, null);
   assert.match(p, /当前路线图/, "提示词开头要有路线图");
-  assert.match(p, /RM-0\.1/, "要能看到当前条目");
+  // 不锁死具体条目号：条目做完会从 active 变成 done，注入内容跟着真实文件走。
+  assert.match(p, /RM-\d+\.\d+/, "要能看到当前条目");
   assert.match(p, /验收/, "要能看到验收标准");
 });
 

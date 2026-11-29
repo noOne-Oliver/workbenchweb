@@ -186,12 +186,19 @@ export default async function createBuiltin(opts = {}) {
       clearTimer();
       if (state.abortReason) return;
       const at = Math.min(startedMs + wallMs, lastEvent + idleLimitMs);
-      const ms = Math.max(0, at - now());
+      // 延迟取整到毫秒并至少 1ms：setTimeout 会把小数截断成 0 而立刻触发，
+      // 此时真实时间可能还差几十微秒没到点，checkDeadline 会返回 null。
+      const ms = Math.max(1, Math.ceil(at - now()));
       timer = setTimeout(() => {
         timer = null;
         if (state.abortReason) return;
         const reason = checkDeadline();
-        state.abortReason = reason || ("wall timeout " + wallMs + "ms（整轮超时）");
+        // 提前醒了（时钟粒度/负载抖动）：重新上表，不要冤枉成"整轮超时"。
+        if (!reason) {
+          arm();
+          return;
+        }
+        state.abortReason = reason;
         try {
           ctrl.abort();
         } catch {
