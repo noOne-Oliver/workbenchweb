@@ -195,6 +195,7 @@ test("CLI：npm run roadmap:check 对真实路线图退出 0", () => {
   const out = execFileSync(process.execPath, ["src/cli.mjs", "roadmap", "--check"], {
     cwd: ROOT, encoding: "utf8", env: { ...process.env, WB_DB: join(tmpdir(), "wb-roadmap-cli.db") },
   });
-  assert.match(out, /当前阶段 P0/);
+  // 阶段会推进（P0 → P1 → …），测试只认结构，不认当前停在哪一阶段。
+  assert.match(out, /当前阶段 P\d/);
   assert.match(out, /校验：通过/);
 });

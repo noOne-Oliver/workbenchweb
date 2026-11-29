@@ -27,11 +27,11 @@
 | 包体积 / 包能跑 | `node scripts/bundle.mjs --target <平台>` 后 `node scripts/verify-bundle.mjs` |
 | token 与耗时基准 | `npm run bench:real`（需真实 API key；无 key 的数字标为历史） |
 
-**落地页**：[noone-oliver.github.io/workbenchweb](https://noone-oliver.github.io/workbenchweb/)（三个钩子各配一张真截图）。
+**落地页**：[noone-oliver.github.io/workbenchweb](https://noone-oliver.github.io/workbenchweb/)（三个钩子各配一张真截图）。录屏分镜脚本：[docs/recording-90s.md](docs/recording-90s.md)（90 秒、逐秒、可直接照着录）。
 
 **目标与路线**：[ROADMAP.md](ROADMAP.md) 是唯一目标源（当前阶段、每条工作的验收标准）；[AGENTS.md](AGENTS.md) 是任何 agent 进这个仓库干活的规矩。`npm run roadmap` 看当前阶段，`npm run roadmap:check` 在 CI 里校验它没写坏。
 
-**当前状态（不粉饰）**：外部用户 0 · 无沙箱（agent 以当前用户权限跑）· 无 GitHub/GitLab PR 出口 · 无 Windows 支持 · 单 runner · 护栏只在自建的小任务上验证过，还没有公开基准。这些都在路线图的 P0–P3 里，按顺序修。
+**当前状态（不粉饰）**：外部用户 0 · 无沙箱（agent 以当前用户权限跑）· 无 GitHub/GitLab PR 出口 · 无 Windows 支持 · 单 runner · 护栏只在自建的小任务上验证过，还没有公开基准。这些都在路线图的 P0–P3 里，按顺序修（**P0 已结项，P1 进行中**）。
 
 ---
 
