@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   parseRoadmap, validateRoadmap, roadmapBrief, refFromTitle, findItem, loadRoadmap, currentPhase,
+  activeItems, blockedItems, isUnblocked,
 } from "../src/core/roadmap.mjs";
 import { runGuards } from "../src/runner/guards.mjs";
 import { coderPrompt } from "../src/runner/sop.mjs";
@@ -121,7 +122,8 @@ test("findItem：跨阶段按编号找条目", () => {
 
 test("真实 ROADMAP.md：结构合法，且当前阶段有 active 条目", () => {
   const rm = loadRoadmap();
-  assert.deepEqual(validateRoadmap(rm), [], "仓库里的 ROADMAP.md 必须自洽");
+  const errs = validateRoadmap(rm).filter((e) => e.level === "error");
+  assert.deepEqual(errs, [], "仓库里的 ROADMAP.md 不许有 error（warn 允许：比如某条目写了 active 但依赖还没完成）");
   const p = currentPhase(rm);
   assert.ok(p, "必须有当前阶段");
   assert.ok(p.items.some((i) => i.status === "active"), "当前阶段必须有 active 条目");
@@ -198,4 +200,73 @@ test("CLI：npm run roadmap:check 对真实路线图退出 0", () => {
   // 阶段会推进（P0 → P1 → …），测试只认结构，不认当前停在哪一阶段。
   assert.match(out, /当前阶段 P\d/);
   assert.match(out, /校验：通过/);
+});
+
+
+const DEP = [
+  "## P1 — 可用",
+  "status: active",
+  "goal: 前门",
+  "exit: 有 PR 出口",
+  "",
+  "### RM-1.6 契约",
+  "status: active",
+  "goal: 先定契约",
+  "- 验收: 有 .wbverify.toml",
+  "",
+  "### RM-1.1 wb verify",
+  "status: active",
+  "depends: RM-1.6",
+  "goal: 独立闸门",
+  "- 验收: 输出 JSON",
+  "",
+  "### RM-1.2 PR 出口",
+  "status: planned",
+  "depends: RM-1.1",
+  "goal: 落到 PR",
+  "- 验收: 有 PR",
+].join("\n");
+
+test("depends：解析成数组，且被依赖没完成时条目不算该开工", () => {
+  const rm = parseRoadmap(DEP);
+  const it = findItem(rm, "RM-1.1");
+  assert.deepEqual(it.deps, ["RM-1.6"]);
+  const ids = activeItems(rm).map((x) => x.id);
+  assert.deepEqual(ids, ["RM-1.6"], "只该剩下不被阻塞的那条");
+  assert.equal(isUnblocked(rm, findItem(rm, "RM-1.1")), false);
+  const b = blockedItems(rm);
+  assert.equal(b.length, 1);
+  assert.deepEqual(b[0].waiting, ["RM-1.6"]);
+});
+
+test("depends：依赖完成后自动解锁，不需要改任何代码", () => {
+  const rm = parseRoadmap(DEP);
+  findItem(rm, "RM-1.6").status = "done";
+  const ids = activeItems(rm).map((x) => x.id);
+  assert.deepEqual(ids.sort(), ["RM-1.1"]);
+});
+
+test("depends：指向不存在的条目是 error", () => {
+  const rm = parseRoadmap(DEP.replace("depends: RM-1.6", "depends: RM-9.9"));
+  const errs = validateRoadmap(rm).filter((e) => e.level === "error");
+  assert.ok(errs.some((e) => /RM-1\.1 依赖不存在的条目 RM-9\.9/.test(e.msg)), errs.map((e) => e.msg).join("|"));
+});
+
+test("depends：成环是 error，且环能指名", () => {
+  const rm = parseRoadmap(DEP.replace("depends: RM-1.6", "depends: RM-1.2"));
+  const errs = validateRoadmap(rm).filter((e) => e.level === "error");
+  assert.ok(errs.some((e) => /依赖成环/.test(e.msg)), errs.map((e) => e.msg).join("|"));
+});
+
+test("depends：写了 active 但依赖没完成，给 warn 而不是 error", () => {
+  const rm = parseRoadmap(DEP);
+  const v = validateRoadmap(rm);
+  assert.equal(v.filter((e) => e.level === "error").length, 0);
+  assert.ok(v.some((e) => e.level === "warn" && /依赖还没完成/.test(e.msg)));
+});
+
+test("brief：被阻塞的条目要标「先别开工」，不写它的验收标准", () => {
+  const brief = roadmapBrief(parseRoadmap(DEP));
+  assert.match(brief, /先别开工：等 RM-1\.6/);
+  assert.doesNotMatch(brief, /验收：输出 JSON/, "被阻塞的条目不该把验收标准铺给模型");
 });

@@ -7,7 +7,10 @@
  * - 结构坏了 → npm run roadmap:check 在 CI 里直接红。
  *
  * 解析规则刻意保守：只认 `## Pn`、`### RM-x.y`、`status:/goal:/exit:`、`- 验收:`、
- * `- 交付物:`、`scope:`。其余文字全部忽略，人想怎么写就怎么写。
+ * `- 交付物:`、`scope:`、`depends:`。其余文字全部忽略，人想怎么写就怎么写。
+ *
+ * `depends:` 是硬依赖：被依赖的条目没 done，这条就不算「现在该开工」，哪怕它写了 status: active。
+ * 这样「两个 active 条目其实有先后」不再靠人的自觉。
  */
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { resolve, dirname } from "node:path";
@@ -53,7 +56,7 @@ export function parseRoadmap(text) {
     const mi = line.match(/^###\s+(RM-\d+\.\d+)\s*(.*)$/);
     if (mi) {
       flush();
-      item = { id: mi[1], title: (mi[2] || "").trim(), status: "active", goal: "", scope: [], accept: [], deliverables: [] };
+      item = { id: mi[1], title: (mi[2] || "").trim(), status: "active", goal: "", scope: [], deps: [], accept: [], deliverables: [] };
       continue;
     }
 
@@ -80,6 +83,10 @@ export function parseRoadmap(text) {
       if ((m = line.match(/^status:\s*(\w+)/))) { item.status = m[1].toLowerCase(); continue; }
       if ((m = line.match(/^goal:\s*(.+)/))) { item.goal = m[1].trim(); continue; }
       if ((m = line.match(/^scope:\s*(.+)/))) { item.scope = splitGlobs(m[1]); continue; }
+      if ((m = line.match(/^depends:\s*(.+)/))) {
+        item.deps = splitGlobs(m[1]).map((x) => x.toUpperCase()).filter((x) => /^RM-\d+\.\d+$/.test(x));
+        continue;
+      }
       if ((m = line.match(/^-\s*验收(?:标准)?[:：]\s*(.+)/))) { item.accept.push(m[1].trim()); continue; }
       if ((m = line.match(/^-\s*交付物[:：]\s*(.+)/))) { item.deliverables.push(m[1].trim()); continue; }
       continue;
@@ -143,6 +150,34 @@ export function validateRoadmap(rm) {
       errs.push({ level: "error", msg: p.id + " 是 active 阶段，但没有 active 条目" });
     }
   }
+
+  // depends: —— 必须指向存在的条目、不能自依赖、不能成环，active 但被阻塞要提醒。
+  const byId = new Map();
+  for (const p of rm.phases) for (const it of p.items) byId.set(it.id.toUpperCase(), it);
+  for (const p of rm.phases) {
+    for (const it of p.items) {
+      for (const d of it.deps || []) {
+        if (d === it.id.toUpperCase()) { errs.push({ level: "error", msg: it.id + " 依赖自己" }); continue; }
+        if (!byId.has(d)) { errs.push({ level: "error", msg: it.id + " 依赖不存在的条目 " + d }); continue; }
+      }
+    }
+  }
+  for (const cyc of findCycles(byId)) {
+    errs.push({ level: "error", msg: "依赖成环：" + cyc.join(" → ") });
+  }
+  const activePhase = active[0];
+  if (activePhase) {
+    for (const it of activePhase.items) {
+      if (it.status !== "active") continue;
+      const pending = (it.deps || []).filter((d) => {
+        const dep = byId.get(d);
+        return dep && dep.status !== "done";
+      });
+      if (pending.length) {
+        warn.push({ level: "warn", msg: it.id + " 写了 active，但依赖还没完成：" + pending.join("、") + "（实际不该开工）" });
+      }
+    }
+  }
   return [...errs, ...warn];
 }
 
@@ -150,9 +185,55 @@ export function currentPhase(rm) {
   return (rm.phases || []).find((p) => p.status === "active") || null;
 }
 
+/** 依赖环检测：返回所有环（每条是 id 列表，含回到起点）。 */
+function findCycles(byId) {
+  const cycles = [];
+  const done = new Set();
+  const walk = (id, trail) => {
+    if (done.has(id)) return;
+    if (trail.includes(id)) {
+      cycles.push(trail.slice(trail.indexOf(id)).concat(id));
+      return;
+    }
+    const it = byId.get(id);
+    if (!it) return;
+    const next = trail.concat(id);
+    for (const d of it.deps || []) walk(d, next);
+    done.add(id);
+  };
+  for (const id of byId.keys()) walk(id, []);
+  return cycles;
+}
+
+/** 这个条目现在能不能开工：status 是 active，且所有依赖都 done。 */
+export function isUnblocked(rm, item) {
+  if (!item || item.status !== "active") return false;
+  for (const d of item.deps || []) {
+    const dep = findItem(rm, d);
+    if (!dep || dep.status !== "done") return false;
+  }
+  return true;
+}
+
+/** 现在真正该开工的条目：active 且依赖已满足。被阻塞的另给出原因。 */
 export function activeItems(rm) {
   const p = currentPhase(rm);
-  return p ? p.items.filter((i) => i.status === "active") : [];
+  return p ? p.items.filter((i) => isUnblocked(rm, i)) : [];
+}
+
+/** 被阻塞的 active 条目：返回 [{item, waiting: [依赖号]}()]。 */
+export function blockedItems(rm) {
+  const p = currentPhase(rm);
+  if (!p) return [];
+  return p.items
+    .filter((i) => i.status === "active" && !isUnblocked(rm, i))
+    .map((item) => ({
+      item,
+      waiting: (item.deps || []).filter((d) => {
+        const dep = findItem(rm, d);
+        return !dep || dep.status !== "done";
+      }),
+    }));
 }
 
 export function findItem(rm, ref) {
@@ -177,18 +258,25 @@ export function roadmapBrief(rm, { maxChars = 1600 } = {}) {
   const p = currentPhase(rm);
   if (!p) return "【路线图】没有 active 阶段：先在 ROADMAP.md 里指定一个，再开工。";
   const items = p.items.filter((i) => i.status === "active");
+  const blocked = blockedItems(rm);
+  const blockedMap = new Map(blocked.map((b) => [b.item.id, b.waiting]));
   const lines = [
     "【路线图 · 当前阶段 " + p.id + "：" + (p.title || "") + "】",
     "阶段目标：" + (p.goal || "（未写）"),
     "退出条件：" + (p.exit || "（未写）"),
-    "本阶段只做这些条目：",
+    "现在该开工的条目" + (blocked.length ? "（其余被依赖卡住，先别动）：" : "："),
   ];
   for (const it of items) {
+    const waiting = blockedMap.get(it.id);
+    if (waiting) {
+      lines.push("- " + it.id + " " + (it.title || "") + "  ←【先别开工：等 " + waiting.join("、") + " 完成】");
+      continue;
+    }
     lines.push("- " + it.id + " " + (it.title || ""));
     if (it.goal) lines.push("  目标：" + clip(it.goal, 160));
     for (const a of it.accept.slice(0, 4)) lines.push("  验收：" + clip(a, 200));
   }
-  lines.push("规则：planned 阶段的事不要做；越界想法写 docs/backlog.md，不要顺手实现。");
+  lines.push("规则：planned 阶段的事不要做；带【先别开工】的条目不要碰；越界想法写 docs/backlog.md，不要顺手实现。");
   const out = lines.join("\n");
   return out.length <= maxChars ? out : out.slice(0, maxChars - 1) + "…";
 }
@@ -203,19 +291,29 @@ export function roadmapReport(rm) {
     "退出：" + (p.exit || "—"),
     "",
   ];
+  const blockedMap = new Map(blockedItems(rm).map((b) => [b.item.id, b.waiting]));
   for (const it of p.items) {
-    out.push("[" + it.status + "] " + it.id + " " + (it.title || ""));
+    const waiting = blockedMap.get(it.id);
+    out.push("[" + it.status + "] " + it.id + " " + (it.title || "") +
+      (waiting ? "  ← 阻塞：等 " + waiting.join("、") : ""));
     if (it.goal) out.push("    目标：" + it.goal);
     for (const a of it.accept) out.push("    验收：" + a);
     for (const d of it.deliverables) out.push("    交付：" + d);
     if (it.scope.length) out.push("    范围：" + it.scope.join(" "));
   }
-  const errs = validateRoadmap(rm);
-  if (errs.length) {
-    out.push("", "校验：");
-    for (const e of errs) out.push("  " + (e.level === "error" ? "✗" : "!") + " " + e.msg);
+  const found = validateRoadmap(rm);
+  const errors = found.filter((e) => e.level === "error");
+  const warns = found.filter((e) => e.level !== "error");
+  out.push("");
+  if (errors.length) {
+    out.push("校验：");
+    for (const e of errors) out.push("  ✗ " + e.msg);
   } else {
-    out.push("", "校验：通过");
+    out.push("校验：通过" + (warns.length ? "（" + warns.length + " 条提醒，不阻塞）" : ""));
+  }
+  if (warns.length) {
+    out.push("提醒：");
+    for (const w of warns) out.push("  ! " + w.msg);
   }
   return out.join("\n");
 }
