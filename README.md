@@ -15,6 +15,18 @@
 
 > 仓库分工：这里只有 **Web 版**（内核 + 服务端 + 浏览器界面）。macOS 桌面版（把同一套内核打包成 `.app`）在 [noOne-Oliver/workbench](https://github.com/noOne-Oliver/workbench)，两边**不共享任何文件**。
 
+**数字从哪来（每条都能自己跑一遍）**：仓库里出现的数字只有两类——要么下面这条命令能复现，要么明确标注「历史实测」。没有第三种。
+
+| 数字 | 复现命令 |
+|---|---|
+| 测试全绿 | `npm test`（条数由输出自己报，不写死在文档里） |
+| 41 项检查 / 阶段链 | `npm run demo:stage` |
+| 快速开始 12 项断言 | `npm run verify:quickstart` |
+| 路线图结构合法 | `npm run roadmap:check` |
+| 护栏 6 项 | `npm test` 里的护栏用例 + `npm run demo:stage` 报告 |
+| 包体积 / 包能跑 | `node scripts/bundle.mjs --target <平台>` 后 `node scripts/verify-bundle.mjs` |
+| token 与耗时基准 | `npm run bench:real`（需真实 API key；无 key 的数字标为历史） |
+
 **目标与路线**：[ROADMAP.md](ROADMAP.md) 是唯一目标源（当前阶段、每条工作的验收标准）；[AGENTS.md](AGENTS.md) 是任何 agent 进这个仓库干活的规矩。`npm run roadmap` 看当前阶段，`npm run roadmap:check` 在 CI 里校验它没写坏。
 
 **当前状态（不粉饰）**：外部用户 0 · 无沙箱（agent 以当前用户权限跑）· 无 GitHub/GitLab PR 出口 · 无 Windows 支持 · 单 runner · 护栏只在自建的小任务上验证过，还没有公开基准。这些都在路线图的 P0–P3 里，按顺序修。
@@ -155,7 +167,7 @@ AI 写代码的工具已经很多了，**能无人值守跑一天的很少**。�
 - **开会异步**：机器先开预备会，人 10 分钟只看三样（阶段表 / 边界 / 要拍板的发散项）；会议**不许放松边界**。
 - **杂活不开会**：1 阶段、1 次签字，实测 1 分钟。
 
-证据：`npm run demo:stage` 41 项检查 5 秒跑完；反例里 agent 在设计阶段顺手改 `src/calc.mjs`，被点名打回并进复议会。详见[第四节](#四项目就是阶段链把发散变成机械可拦的东西)。
+证据：`npm run demo:stage` 41 项检查、本机约 12 秒跑完；反例里 agent 在设计阶段顺手改 `src/calc.mjs`，被点名打回并进复议会。详见[第四节](#四项目就是阶段链把发散变成机械可拦的东西)。
 
 ---
 ## 四、项目就是阶段链：把发散变成机械可拦的东西
@@ -293,7 +305,7 @@ AI 写代码的工具已经很多了，**能无人值守跑一天的很少**。�
 5. **角色先于人、后于 agent**：`AGENT_FOR_ROLE` 把 designer / architect / coder / integrator 映射到具体 agent（`src/core/workflows.mjs`）；现在人当角色，之后换 Agent 只改一张表。
 6. **阶段是任务的容器，不是另一套执行器**：开工时 `startStage` 只是建一个普通 task 并打上 `stage_id`，租约 / 预算 / 护栏 / 两段评审全部复用 —— 没有第二条执行路径可以偷偷退化。
 
-实测（不需要模型，5 秒）：`npm run demo:stage` → 41 项检查全过，4 阶段跑完 + 2 次签字 + 1 个反例（agent 在设计阶段顺手改实现，被 `stage_scope` 打回、任务 `blocked`、越界文件自动落 backlog）；报告落 `docs/stage-demo.json`（固定文件名，每次覆盖，已 gitignore）。
+实测（不需要模型，本机约 12 秒）：`npm run demo:stage` → 41 项检查全过，4 阶段跑完 + 2 次签字 + 1 个反例（agent 在设计阶段顺手改实现，被 `stage_scope` 打回、任务 `blocked`、越界文件自动落 backlog）；报告落 `docs/stage-demo.json`（固定文件名，每次覆盖，已 gitignore）。
 
 ---
 ## 五、界面长什么样
@@ -431,7 +443,7 @@ wb up                                              # 起 server + worker，等 /
 
 浏览器打开 `http://<主机>:7317/`，首次口令在 `wb logs | grep 一次性口令`。
 
-包里的东西（`scripts/bundle.mjs` 组装，52 个文件）：
+包里的东西（`scripts/bundle.mjs` 组装；文件个数以包内 `SHA256SUMS` 为准，打包时会打印）：
 
 | 组件 | 说明 |
 | --- | --- |
@@ -514,7 +526,7 @@ WB_ENGINE=opencode WB_MODEL=<provider/model> WB_BUDGET=1000000 WB_ROOT=~/Workben
 | 终态 | `done`，attempts=1（一次过） |
 | token | 444,497 / 2,000,000 |
 | 墙钟 | 111 秒（实现 + 验证 + 两段人工 + 合并） |
-| 护栏 | 6/6 全绿（11 条用例真跑过，无回归、无削弱、无同义反复） |
+| 护栏 | 6/6 全绿（`npm test` 里 `tests/regression.test.mjs` 等真跑过，无回归、无削弱、无同义反复） |
 | 改动 | 4 files changed, 55 insertions(+) |
 | 初筛 / 终审 | 2s / 2s |
 | 合并提交 | `fbe16d8 wb: merge 给 calc 加乘法、除法与除零报错` |
@@ -530,7 +542,7 @@ WB_ENGINE=opencode WB_MODEL=<provider/model> WB_BUDGET=1000000 WB_ROOT=~/Workben
 | truncate | 631,901 | 225,049 | 64.4% |
 | **平均** | **482,743** | **230,630** | **52.2%** |
 
-5/5 仍一次过，护栏 6/6，合并后 main 上 27 个用例全绿；机器段 103~155 秒 → 39~57 秒。
+5/5 仍一次过，护栏 6/6，合并后 main 上 27 个用例全绿；机器段 103~155 秒 → 39~57 秒（2026-11 实测，需真实 API key，命令见本节末尾）。
 
 ### ③ small / normal / large 混跑 + 一次确定性降级
 
@@ -551,9 +563,9 @@ WB_ENGINE=opencode WB_MODEL=<provider/model> WB_BUDGET=1000000 WB_ROOT=~/Workben
 3. 人工耗时 1~2 秒是**脚本代劳的下限**；真人读一单约 4 秒。真正该量化的是「证据包够不够判断」，这还没做。
 4. 快路径把方案责任推给了 coder：没有上游拆解，它得一次想清接口形状。需求模糊的小改动跳过拆解可能反而多跑一轮（一轮 ≈ 21 万），所以这条规则该按**初筛打回率**持续校准。
 
-复现：`npm run bench:real -- --fresh --tasks 6`（约 13 分钟、约 290 万 token）。
+复现：`npm run bench:real -- --fresh --tasks 6`（约 13 分钟、约 290 万 token，**需要真实 `WB_LLM_*` 配置**；没有 key 的话这一节的数字只能当历史记录读）。
 
-### ④ 阶段链（确定性引擎，零成本，5 秒）
+### ④ 阶段链（确定性引擎，零成本，本机约 12 秒）
 
 `npm run demo:stage` 的 41 项检查（不需要模型，所以可以每次都跑）：
 
@@ -631,7 +643,7 @@ node src/cli.mjs up                              # 起整套（server + 看护�
 node src/cli.mjs user add|passwd|role|disable|enable|list
 npm run web | web:status | web:logs | web:stop   # 进程管理
 node src/cli.mjs project new|list|show|meet|sign|start|backlog   # 项目 = 阶段链
-npm run demo:stage                               # 阶段链端到端演示（41 项检查，5 秒，零成本）
+npm run demo:stage                               # 阶段链端到端演示（41 项检查，约 12 秒，零成本）
 npm run shot:projects                             # 重新生成 docs/projects.png + projects-meeting.png，并真点一遍界面（需要本机 Chrome）
 npm run demo:reset                               # demo 仓库恢复到种子状态
 npm run docs:diagrams                            # 重新生成 docs/arch.svg · flow.svg · cost.svg
