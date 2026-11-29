@@ -59,11 +59,14 @@ goal: `npm test` 的结果与机器负载无关。
 
 ### RM-0.3 CI 覆盖真实路径
 
-status: active
+status: done
+done_at: 2026-11-29（PR #1 作废验证）
 goal: README 里第一条命令坏掉时，CI 必须红。
 - 验收: CI 新增 `npm run verify:quickstart` 与 `npm run roadmap:check` 两个步骤
 - 验收: 人为破坏 `seed-demo`（例如删掉一个文件），CI 变红（做一次并记录在 PR 描述）
 - 验收: CI 总时长 < 15 分钟
+- 证据: 「快速开始验收」步骤进 CI 后，故意删掉种子实现 `src/calc.mjs` → CI 红，并点名 `✗ 有种子实现 src/calc.mjs`（run [46264616077](https://github.com/noOne-Oliver/workbenchweb/actions/runs/46264616077)，见 PR #1 评论）
+- 证据: 全流程总时长约 1 分钟（测试 job 29 秒 + 两个打包 job 36–43 秒），远低于 15 分钟上限
 
 ### RM-0.4 README 与事实对齐
 
@@ -277,4 +280,5 @@ goal: 免费负责传播，付费负责活下去。
 | 日期 | 改了什么 | 为什么 |
 |---|---|---|
 | 2026-11-29 | 初版：P0–P4、北极星、不做清单、待决问题 | 基于 2026-11 产品调研（见 `docs/product-research-2026-11.md`）：编排层已免费且两家公司退出，验证层是唯一在收钱的一层 |
+| 2026-11-29 | RM-0.3 完成：故意破坏种子实现的 PR 让 CI 红在正确的那一步并点名 | 验收标准里"CI 必须红"这一条没被真跑过就等于没写 |
 | 2026-11-29 | RM-0.1 完成（quickstart 进 CI 可复现）；RM-0.2 完成（10 连跑全绿），根因是超时定时器小数截断 | 首次推送后 GitHub Actions 立刻红在 `idle timeout` 那条，说明 P0 验收标准写得对——它真能抓到问题 |
