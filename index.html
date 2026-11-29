@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工作台 Workbench · AI 团队写代码，你只签字</title>
+<meta name="description" content="一个自托管的编程执行器：AI 团队分工写代码、跑真测试、独立复核，人只做两次签字。护栏在合并前把「真的对了」变成一份可签字的证据。">
+<style>
+  :root{
+    --bg:#0b0e12; --panel:#11161d; --line:#1f2733; --ink:#e8edf4; --mute:#93a1b3;
+    --ok:#2ec27e; --warn:#e0a23a; --accent:#7aa2ff; --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:980px;margin:0 auto;padding:0 24px}
+  img{display:block;max-width:100%;border-radius:10px;border:1px solid var(--line)}
+  a{color:var(--accent)}
+  header{padding:64px 0 40px;border-bottom:1px solid var(--line)}
+  .tag{display:inline-block;font:12px/1 var(--mono);color:var(--ok);border:1px solid var(--line);
+    padding:6px 10px;border-radius:999px;letter-spacing:.04em}
+  h1{margin:20px 0 14px;font-size:clamp(28px,5vw,44px);line-height:1.25;letter-spacing:-.01em}
+  h1 em{font-style:normal;color:var(--accent)}
+  .lede{color:var(--mute);max-width:62ch;margin:0 0 26px;font-size:17px}
+  .cta{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;
+    font:13px/1.7 var(--mono);overflow-x:auto;white-space:pre}
+  .cta .c{color:#5c6a7c}
+  .sub{color:var(--mute);font-size:13px;margin:10px 0 0}
+  section{padding:56px 0;border-bottom:1px solid var(--line)}
+  h2{font-size:20px;margin:0 0 6px;letter-spacing:-.01em}
+  .hook{display:grid;grid-template-columns:1fr;gap:18px;margin-top:26px}
+  .hook .txt h3{margin:0 0 8px;font-size:16px;color:var(--ink)}
+  .hook .txt p{margin:0;color:var(--mute);font-size:15px}
+  .hook .txt p b{color:var(--ink);font-weight:600}
+  .kv{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+  .kv span{font:12px/1 var(--mono);color:var(--mute);border:1px solid var(--line);padding:7px 10px;border-radius:6px}
+  .honest{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-top:8px}
+  .honest p{margin:0;color:var(--mute);font-size:15px}
+  .honest strong{color:var(--warn)}
+  footer{padding:44px 0 72px;color:var(--mute);font-size:13px}
+  code{font-family:var(--mono);font-size:13px;background:#0f141a;border:1px solid var(--line);
+    padding:2px 6px;border-radius:5px;color:#cfe0ff}
+  @media (min-width:760px){
+    .hook{grid-template-columns:1.05fr 1fr;align-items:center;gap:28px}
+    .hook.flip .txt{order:2}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <span class="tag">0 依赖 · MIT · 数据在你盘上</span>
+    <h1>AI 团队分工写代码，<br><em>你只负责签字。</em></h1>
+    <p class="lede">
+      你提交一句话任务，后台自动拆解、写代码、跑真测试、独立复核，
+      只在两个不可逆的时刻把人叫过来：<b>这件事做对了吗</b>（初筛 30 秒）、<b>要不要合</b>（终审一句话）。
+      其余全部自动重试、自动升级、自动归档。
+    </p>
+<div class="cta"><span class="c"># 只需要 Node.js ≥ 22.5，不需要任何 API key</span>
+git clone https://github.com/noOne-Oliver/workbenchweb.git &amp;&amp; cd workbenchweb
+npm run init &amp;&amp; npm run enqueue -- --title "实现 calc 四则运算" --repo ./sandbox/demo
+npm run worker   <span class="c"># 另一个终端</span>
+npm run serve    <span class="c"># http://127.0.0.1:7317</span></div>
+    <p class="sub">默认 <code>mock</code> 引擎：确定性假引擎，零成本，专门用来验证流水线和护栏。想看真引擎，配 <code>WB_LLM_*</code> 即可。</p>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>它替你挡掉的三件事</h2>
+    <p class="lede" style="margin-bottom:0">三个钩子，对应三张真实截图——不是渲染稿，是跑起来之后截的。</p>
+
+    <div class="hook">
+      <div class="txt">
+        <h3>① 省时间：不用一直盯着它</h3>
+        <p>状态徽章只会说「实现中」，分不清「模型在思考」和「worker 已死」——那就又变成值班员。
+          所以每次 agent 调用都落三条事件（开工 / 心跳 / 收工），界面底部常驻活动流，
+          卡片上写清 <b>谁在跑、跑了多久</b>。你该干别的就干别的，到点它才叫你。</p>
+      </div>
+      <img src="docs/inbox.png" alt="评审收件箱：待处理卡片、机器护栏 6/6、改动 diff、底部活动流" loading="lazy">
+    </div>
+
+    <div class="hook flip">
+      <div class="txt">
+        <h3>② 信得过：合之前先给你证据</h3>
+        <p>六道确定性护栏在合入前挨个验：测试真的过、原来能过的没被改挂、测试没被削弱、
+          没留空测试、没写同义反复的假测试、diff 没大到看不清边界。护栏结果和 diff 并排摆着，
+          <b>你要看的是结论，不是祈祷</b>。</p>
+      </div>
+      <img src="docs/review-diff.png" alt="终审卡片：护栏 6/6 全绿，旁边是逐行 diff" loading="lazy">
+    </div>
+
+    <div class="hook">
+      <div class="txt">
+        <h3>③ 花得起：一台机器，零订阅</h3>
+        <p>没有按席位收费的云端。引擎跑在你自己的机器上，<code>mock</code> 模式一分钱不花，
+          真引擎时你的 key 直连你的账号。合起来一个离线包，自带 node 和引擎，
+          拷进内网就能用。</p>
+      </div>
+      <img src="docs/executor-live.png" alt="标题栏常驻执行器心跳：在线 · 0s 前心跳" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>它现在是什么水平（不粉饰）</h2>
+    <div class="honest">
+      <p><strong>外部用户 0</strong> · 无沙箱（agent 以当前用户权限跑）· 无 GitHub/GitLab PR 出口 ·
+        无 Windows 支持 · 单 runner · 护栏只在自建的小任务上验证过，<strong>还没有公开基准</strong>。</p>
+      <p style="margin-top:10px">这些不是「以后再说」，是写在路线图里的待办，按 P0→P3 顺序修：
+        <a href="ROADMAP.md">ROADMAP.md</a> 里有每一条的验收标准，<a href="AGENTS.md">AGENTS.md</a> 是进这个仓库干活的规矩。</p>
+    </div>
+    <div class="kv">
+      <span>Node ≥ 22.5</span><span>0 npm 依赖</span><span>linux-x64 / darwin-arm64 离线包</span>
+      <span>MIT</span><span>内核测试进 CI</span><span>护栏 6 项</span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>别人的 agent 写代码，我们负责在合并前把「真的对了」变成一份可签字的证据</h2>
+    <p class="lede">这句话是定位，也是取舍：不做又一个能写代码的 agent，做那个在它写完以后敢说「可以合」的东西。</p>
+    <p><a href="https://github.com/noOne-Oliver/workbenchweb">GitHub 仓库</a> ·
+      <a href="ROADMAP.md">路线图与验收标准</a> ·
+      <a href="docs/product-research-2026-11.md">2026-11 产品调研</a></p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    工作台 Workbench（Web 版）· 自托管 · 数据留在你自己的盘上
+  </div>
+</footer>
+
+</body>
+</html>
